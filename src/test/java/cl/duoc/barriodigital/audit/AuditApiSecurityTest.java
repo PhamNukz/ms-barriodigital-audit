@@ -51,6 +51,14 @@ class AuditApiSecurityTest {
     EventoAuditoriaRepository repo;
 
     @Test
+    void las_acciones_se_leen_con_el_mismo_permiso_que_el_timeline() throws Exception {
+        mvc.perform(get("/audit/acciones").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_Auditor"))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/audit/acciones").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_Vecino"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void funcionario_puede_leer_el_timeline() throws Exception {
         mvc.perform(get("/audit/timeline").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_Funcionario"))))
            .andExpect(status().isOk());
