@@ -1,6 +1,7 @@
 package cl.duoc.barriodigital.audit.web;
 
 import cl.duoc.barriodigital.audit.domain.EventoAuditoria;
+import cl.duoc.barriodigital.audit.repo.AccionAuditoriaRepository;
 import cl.duoc.barriodigital.audit.repo.EventoAuditoriaRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,16 +24,36 @@ import java.util.List;
  * </ul>
  */
 @RestController
-@RequestMapping("/audit/timeline")
+@RequestMapping("/audit")
 public class AuditController {
 
     private final EventoAuditoriaRepository repo;
 
-    public AuditController(EventoAuditoriaRepository repo) {
+    private final AccionAuditoriaRepository acciones;
+
+    public AuditController(EventoAuditoriaRepository repo, AccionAuditoriaRepository acciones) {
         this.repo = repo;
+        this.acciones = acciones;
     }
 
-    @GetMapping
+    /** Lo que llego por audit.timeline: quien hizo que, tambien sin cambiar el estado. */
+    @GetMapping("/acciones")
+    public List<AuditDtos.Accion> acciones(
+            @RequestParam(required = false) String persona,
+            @RequestParam(required = false) Long tramiteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant hasta) {
+        return acciones.findAll(Sort.by(Sort.Direction.DESC, "timestamp")).stream()
+                .filter(a -> persona == null || persona.equalsIgnoreCase(a.getActor())
+                        || persona.equalsIgnoreCase(a.getVecinoUsername()))
+                .filter(a -> tramiteId == null || tramiteId.equals(a.getTramiteId()))
+                .filter(a -> desde == null || !a.getTimestamp().isBefore(desde))
+                .filter(a -> hasta == null || !a.getTimestamp().isAfter(hasta))
+                .map(AuditDtos.Accion::from)
+                .toList();
+    }
+
+    @GetMapping("/timeline")
     public List<AuditDtos.Response> listar(
             @RequestParam(required = false) String usuario,
             @RequestParam(required = false) String vecino,
